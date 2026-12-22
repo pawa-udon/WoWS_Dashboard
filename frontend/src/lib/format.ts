@@ -4,6 +4,8 @@ import type { Num } from './types';
 export interface ColorThresholds {
   wr: number[];
   pr: number[];
+  wrColors: string[];
+  prColors: string[];
 }
 
 export interface ColorThresholdContext {
@@ -15,6 +17,8 @@ export const COLOR_THRESHOLD_CONTEXT = 'wows-dashboard-color-thresholds';
 export const DEFAULT_COLOR_THRESHOLDS: ColorThresholds = {
   wr: [47, 49, 52, 54, 56, 60, 65],
   pr: [750, 1100, 1350, 1550, 1750, 2100, 2450],
+  wrColors: ['#cf6b5e', '#cf8a52', '#d3b06a', '#7fb98e', '#4fae8f', '#6fa8c9', '#9b7ec8', '#c39bd3'],
+  prColors: ['#8f3b34', '#9c5a2e', '#8a6d2a', '#3d7050', '#2f6e5c', '#33617f', '#5f4780', '#7d5f96'],
 };
 
 export const WR_THRESHOLD_LABELS = [
@@ -37,6 +41,34 @@ export const PR_THRESHOLD_LABELS = [
   'ユニカム → スーパーユニカム',
 ];
 
+export const WR_BAND_LABELS = [
+  '低い',
+  'やや低い',
+  '平均',
+  '良好',
+  'とても良好',
+  '優秀',
+  'ユニカム',
+  'スーパーユニカム',
+];
+
+export const PR_BAND_LABELS = [
+  '悪い',
+  'やや低い',
+  '平均',
+  '良好',
+  'とても良好',
+  '優秀',
+  'ユニカム',
+  'スーパーユニカム',
+];
+
+function normalizeHexColor(value: unknown, fallback: string): string {
+  return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)
+    ? value.toLowerCase()
+    : fallback;
+}
+
 export function normalizeColorThresholds(value: unknown): ColorThresholds {
   const saved =
     typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -52,9 +84,17 @@ export function normalizeColorThresholds(value: unknown): ColorThresholds {
       })
       .sort((a, b) => a - b);
   };
+  const normalizeColors = (field: 'wrColors' | 'prColors'): string[] => {
+    const values = Array.isArray(saved[field]) ? saved[field] : [];
+    return DEFAULT_COLOR_THRESHOLDS[field].map((fallback, index) =>
+      normalizeHexColor(values[index], fallback),
+    );
+  };
   return {
     wr: normalize('wr', 0, 100),
     pr: normalize('pr', 0, 10000),
+    wrColors: normalizeColors('wrColors'),
+    prColors: normalizeColors('prColors'),
   };
 }
 
@@ -66,17 +106,10 @@ export function getColorThresholdContext(): ColorThresholdContext {
   );
 }
 
-// 評価色の境界値はユーザー設定可能。暗背景でも見やすい色調を使う。
+// 評価帯の境界値と色はユーザーが設定できる。
 export function wrBandColor(val: Num, thresholds = DEFAULT_COLOR_THRESHOLDS): string {
   if (val == null || Number.isNaN(val)) return '#7d8fa1';
-  if (val >= thresholds.wr[6]) return '#c39bd3';
-  if (val >= thresholds.wr[5]) return '#9b7ec8';
-  if (val >= thresholds.wr[4]) return '#6fa8c9';
-  if (val >= thresholds.wr[3]) return '#4fae8f';
-  if (val >= thresholds.wr[2]) return '#7fb98e';
-  if (val >= thresholds.wr[1]) return '#d3b06a';
-  if (val >= thresholds.wr[0]) return '#cf8a52';
-  return '#cf6b5e';
+  return thresholds.wrColors[thresholds.wr.filter((boundary) => val >= boundary).length];
 }
 
 export function wrColorStyle(val: Num, thresholds = DEFAULT_COLOR_THRESHOLDS): string {
@@ -87,14 +120,13 @@ export function wrColorStyle(val: Num, thresholds = DEFAULT_COLOR_THRESHOLDS): s
 
 export function prColorStyle(val: Num, thresholds = DEFAULT_COLOR_THRESHOLDS): string {
   if (val == null || Number.isNaN(val)) return 'color:#7d8fa1;';
-  if (val >= thresholds.pr[6]) return 'background-color:#7d5f96;color:#ffffff;font-weight:700;';
-  if (val >= thresholds.pr[5]) return 'background-color:#5f4780;color:#ffffff;font-weight:700;';
-  if (val >= thresholds.pr[4]) return 'background-color:#33617f;color:#ffffff;font-weight:700;';
-  if (val >= thresholds.pr[3]) return 'background-color:#2f6e5c;color:#ffffff;font-weight:700;';
-  if (val >= thresholds.pr[2]) return 'background-color:#3d7050;color:#ffffff;font-weight:600;';
-  if (val >= thresholds.pr[1]) return 'background-color:#8a6d2a;color:#ffffff;font-weight:600;';
-  if (val >= thresholds.pr[0]) return 'background-color:#9c5a2e;color:#ffffff;font-weight:600;';
-  return 'background-color:#8f3b34;color:#ffffff;font-weight:600;';
+  const band = thresholds.pr.filter((boundary) => val >= boundary).length;
+  const background = thresholds.prColors[band];
+  const red = parseInt(background.slice(1, 3), 16);
+  const green = parseInt(background.slice(3, 5), 16);
+  const blue = parseInt(background.slice(5, 7), 16);
+  const text = red * 299 + green * 587 + blue * 114 > 150000 ? '#111111' : '#ffffff';
+  return `background-color:${background};color:${text};font-weight:${band >= 5 ? 700 : 600};`;
 }
 
 /** 符号付き差分の文字色（現行版 pr_diff_color_style 相当） */

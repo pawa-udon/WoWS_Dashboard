@@ -84,16 +84,21 @@ GET レスポンス／PUT レスポンス（保存後の全設定）:
   "xvm_height_ratio": 60,
   "last_nickname": "",
   "auto_save_snapshot_on_fetch": false,
+  "shutdown_server_on_close": false,
   "wows_toolkit_path": "",
   "xvm_exclude_unknown": false
 }
 ```
 
 PUT は部分更新（送ったキーだけ変更、未知キーは無視）。
-`region` は `ASIA`/`NA`/`EU`、`demo_mode`・`auto_save_snapshot_on_fetch`・`xvm_exclude_unknown` は
+`region` は `ASIA`/`NA`/`EU`、`demo_mode`・`auto_save_snapshot_on_fetch`・
+`shutdown_server_on_close`・`xvm_exclude_unknown` は
 真偽値、`xvm_font_size` は 11〜16（0.5刻みに丸め）、`xvm_height_ratio` は
 25〜90 に丸める。`wows_toolkit_path` は前後の空白と引用符を取り除いて保存する。
 設定ファイルは現行版と共有で、未知キーは保持される。
+`shutdown_server_on_close` の既定値は `false`。ウィンドウを閉じた際にサーバーも
+終了するかを選び、明示的な終了APIの動作には影響しない。Windowsではサーバー稼働中に
+通知領域アイコンが表示され、画面再表示とサーバー終了を行える。既存の保存済み設定は保持される。
 
 ## GET /api/search?q=名前
 

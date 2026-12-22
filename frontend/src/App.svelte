@@ -11,6 +11,7 @@
     getXvm,
     putSettings,
     shutdownServer,
+    shutdownServerOnPageExit,
   } from './lib/api';
   import {
     defaultColumnGroups,
@@ -46,6 +47,7 @@
     orientation?: PanelOrientation;
     ratio?: number;
     autoRefresh?: boolean;
+    autoFitXvm?: boolean;
     xvmTab?: 'match' | 'records';
     playerPage?: PlayerPage;
     playerMode?: string;
@@ -94,6 +96,7 @@
     xvm_height_ratio: 0.55,
     last_nickname: '',
     auto_save_snapshot_on_fetch: false,
+    shutdown_server_on_close: false,
     wows_toolkit_path: '',
     xvm_exclude_unknown: false,
     favorite_players: [],
@@ -106,6 +109,7 @@
   let ratio = $state(normalizeRatio(persisted.ratio));
   let ratioFromLocal = typeof persisted.ratio === 'number' && Number.isFinite(persisted.ratio);
   let autoRefresh = $state(persisted.autoRefresh ?? true);
+  let autoFitXvm = $state(persisted.autoFitXvm ?? true);
   let xvmTab = $state<'match' | 'records'>(persisted.xvmTab ?? 'match');
   let playerPage = $state<PlayerPage>(persisted.playerPage ?? 'overview');
   let playerMode = $state(persisted.playerMode ?? 'pvp');
@@ -138,6 +142,7 @@
       orientation,
       ratio,
       autoRefresh,
+      autoFitXvm,
       xvmTab,
       playerPage,
       playerMode,
@@ -301,6 +306,7 @@
     layout = 'split';
     orientation = 'vertical';
     changeRatio(55);
+    autoFitXvm = true;
     visibility = defaultColumnVisibility();
     columnOrder = normalizeColumnOrder(null);
     columnGroups = defaultColumnGroups();
@@ -356,6 +362,10 @@
     }
   });
 </script>
+
+<svelte:window
+  onpagehide={() => shutdownServerOnPageExit(settings.shutdown_server_on_close)}
+/>
 
 <div class="app">
   <Toolbar
@@ -415,6 +425,8 @@
             loading={xvmLoading}
             error={xvmError}
             {autoRefresh}
+            autoFitXvm={autoFitXvm}
+            {layout}
             tab={xvmTab}
             {visibility}
             {columnOrder}
@@ -422,6 +434,7 @@
             {fontSize}
             combatPower={settings.combat_power}
             onAutoRefreshChange={(on) => (autoRefresh = on)}
+            onAutoFitChange={(on) => (autoFitXvm = on)}
             onTabChange={(t) => (xvmTab = t)}
             onReload={() => void fetchXvm(true)}
             onVisibilityChange={(vis) => (visibility = vis)}

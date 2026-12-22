@@ -48,13 +48,13 @@ hiddenimports = [
 
 # FastAPI / Starlette / pydantic / uvicorn load submodules and data
 # dynamically; collect them wholesale to avoid missing-module errors.
-for package in ("fastapi", "starlette", "pydantic", "uvicorn"):
+for package in ("fastapi", "starlette", "pydantic", "uvicorn", "pystray", "PIL"):
     package_datas, package_binaries, package_hidden = collect_all(package)
     datas += package_datas
     binaries += package_binaries
     hiddenimports += package_hidden
 
-for package in ("fastapi", "uvicorn", "requests"):
+for package in ("fastapi", "uvicorn", "requests", "pystray", "Pillow"):
     datas += copy_metadata(package)
 
 a = Analysis(

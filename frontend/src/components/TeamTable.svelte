@@ -32,11 +32,12 @@
     columnOrder: XvmColumnKey[];
     columnGroups: ColumnGroups;
     fontSize: number;
+    autoFit: boolean;
     combatPower: CombatPowerSettings;
     otherAvgPower: Num;
     onPlayerClick: (nickname: string) => void;
   }
-  let { team, rows, avgWr, otherAvgWr, composition, visibility, columnOrder, columnGroups, fontSize, combatPower: powerCfg, otherAvgPower, onPlayerClick }: Props =
+  let { team, rows, avgWr, otherAvgWr, composition, visibility, columnOrder, columnGroups, fontSize, autoFit, combatPower: powerCfg, otherAvgPower, onPlayerClick }: Props =
     $props();
   const colorSettings = getColorThresholdContext();
 
@@ -145,7 +146,11 @@
 
 </script>
 
-<div class="team" style="--pad-x:{padX}px; --name-max:{nameMaxW}px; font-size:{fontSize}px;">
+<div
+  class="team"
+  class:auto-fit={autoFit}
+  style={`--user-pad-x:${padX}px; --user-name-max:${nameMaxW}px; --user-font-size:${fontSize}px;`}
+>
   <div class="team-head {team}">
     <span class="team-name">{team === 'ally' ? '味方チーム' : '敵チーム'}</span>
     <span class="team-avg">
@@ -248,6 +253,27 @@
 <style>
   .team {
     min-width: 0;
+    --pad-x: var(--user-pad-x);
+    --name-max: var(--user-name-max);
+    container-type: inline-size;
+  }
+
+  .team.auto-fit table {
+    font-size: clamp(8px, 1.5cqw, var(--user-font-size));
+  }
+
+  .team.auto-fit th,
+  .team.auto-fit td {
+    padding-left: clamp(1px, 0.35cqw, var(--user-pad-x));
+    padding-right: clamp(1px, 0.35cqw, var(--user-pad-x));
+  }
+
+  .team.auto-fit .ship-name {
+    max-width: min(calc(var(--user-name-max) * 1.15), 14cqw);
+  }
+
+  .team.auto-fit .player-cell {
+    max-width: min(var(--user-name-max), 14cqw);
   }
 
   .team-head {

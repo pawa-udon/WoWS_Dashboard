@@ -54,6 +54,7 @@
   );
   let visibleCount = $derived(XVM_COLUMNS.filter((column) => visibility[column.key]).length);
   let draggedColumn = $state<XvmColumnKey | null>(null);
+  let confirmReset = $state(false);
 
   function toggleColumn(key: XvmColumnKey, checked: boolean) {
     if (!checked && visibleCount <= 1) return;
@@ -93,6 +94,11 @@
     if (validSource) moveColumnTo(validSource, target);
     draggedColumn = null;
   }
+
+  function resetConfirmed() {
+    onReset();
+    confirmReset = false;
+  }
 </script>
 
 <section class="customize-page" aria-labelledby="customize-title">
@@ -101,7 +107,9 @@
       <h1 id="customize-title">UI設定</h1>
       <p class="muted">画面の表示方法とXVM表を調整します。変更はこのアプリ環境に保存されます。</p>
     </div>
-    <button class="btn" type="button" onclick={onReset}>UI設定を初期状態に戻す</button>
+    <button class="btn" type="button" onclick={() => (confirmReset = true)}>
+      UI設定を初期状態に戻す
+    </button>
   </div>
 
   <section class="card settings-section" aria-labelledby="layout-title">
@@ -230,6 +238,27 @@
   </section>
 </section>
 
+{#if confirmReset}
+  <div
+    class="reset-overlay"
+    role="presentation"
+    onclick={(event) => {
+      if (event.target === event.currentTarget) confirmReset = false;
+    }}
+  >
+    <div class="reset-dialog" role="alertdialog" aria-modal="true" aria-labelledby="reset-title">
+      <h2 id="reset-title">UI設定を初期化しますか？</h2>
+      <p>
+        レイアウト、列の表示・順序・グループ、比率、自動調整、勝率・PRの色設定を既定値に戻します。この操作は取り消せません。
+      </p>
+      <div class="reset-actions">
+        <button class="btn" type="button" onclick={() => (confirmReset = false)}>キャンセル</button>
+        <button class="btn btn-danger" type="button" onclick={resetConfirmed}>初期化する</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
 <style>
   .customize-page {
     width: min(100%, 980px);
@@ -253,6 +282,45 @@
 
   .page-heading p {
     margin: 6px 0 0;
+  }
+
+  .reset-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(4, 8, 12, 0.72);
+  }
+
+  .reset-dialog {
+    width: min(440px, 100%);
+    padding: 18px;
+    border: 1px solid var(--steel-line);
+    border-top: 2px solid var(--rust);
+    border-radius: 6px;
+    background: var(--plate-2);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  }
+
+  .reset-dialog h2 {
+    margin: 0 0 8px;
+    color: var(--ink);
+    font-size: 17px;
+  }
+
+  .reset-dialog p {
+    margin: 0 0 16px;
+    color: var(--ink-dim);
+    line-height: 1.6;
+  }
+
+  .reset-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
   }
 
   .settings-section + .settings-section {

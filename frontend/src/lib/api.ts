@@ -24,6 +24,8 @@ import type {
 // 必要（外部サイトからのローカルAPI呼び出し対策）。トークンは
 // 同一オリジンでだけ読める /api/csrf-token から取得してキャッシュする。
 let csrfTokenPromise: Promise<string> | null = null;
+let csrfToken: string | null = null;
+let shutdownRequested = false;
 
 function getCsrfToken(): Promise<string> {
   if (!csrfTokenPromise) {
@@ -31,7 +33,8 @@ function getCsrfToken(): Promise<string> {
       .then(async (res) => {
         if (!res.ok) throw new Error('CSRFトークンを取得できませんでした');
         const body = (await res.json()) as { csrf_token?: unknown };
-        return String(body.csrf_token ?? '');
+        csrfToken = String(body.csrf_token ?? '');
+        return csrfToken;
       })
       .catch((err) => {
         csrfTokenPromise = null; // 次回リクエストで再取得できるようにする
@@ -237,5 +240,33 @@ export function updateXvmPlayMode(
 }
 
 export function shutdownServer(): Promise<{ ok: boolean; message?: string }> {
-  return postJson<{ ok: boolean; message?: string }>('api/shutdown');
+  return postJson<{ ok: boolean; message?: string }>('api/shutdown').then((result) => {
+    shutdownRequested = true;
+    return result;
+  });
+}
+
+export function shutdownServerOnPageExit(shutdownOnClose: boolean): void {
+  if (!shutdownOnClose || shutdownRequested) return;
+
+  const requestShutdown = (token: string) => {
+    if (shutdownRequested) return;
+    shutdownRequested = true;
+    void fetch('api/shutdown', {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': token,
+      },
+    }).catch(() => {
+      shutdownRequested = false;
+    });
+  };
+
+  if (csrfToken) {
+    requestShutdown(csrfToken);
+  } else if (csrfTokenPromise) {
+    void csrfTokenPromise.then(requestShutdown).catch(() => {});
+  }
 }

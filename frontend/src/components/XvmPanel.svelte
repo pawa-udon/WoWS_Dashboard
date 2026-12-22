@@ -5,7 +5,7 @@
     type ColumnVisibility,
     type XvmColumnKey,
   } from '../lib/columns';
-  import type { CombatPowerSettings, XvmData } from '../lib/types';
+  import type { CombatPowerSettings, LayoutMode, XvmData } from '../lib/types';
   import TeamTable from './TeamTable.svelte';
   import XvmRecords from './XvmRecords.svelte';
   import { teamAvgCombatPower } from '../lib/combatPower';
@@ -15,6 +15,8 @@
     loading: boolean;
     error: string;
     autoRefresh: boolean;
+    autoFitXvm: boolean;
+    layout: LayoutMode;
     tab: 'match' | 'records';
     visibility: ColumnVisibility;
     columnOrder: XvmColumnKey[];
@@ -22,6 +24,7 @@
     fontSize: number;
     combatPower: CombatPowerSettings;
     onAutoRefreshChange: (on: boolean) => void;
+    onAutoFitChange: (on: boolean) => void;
     onTabChange: (tab: 'match' | 'records') => void;
     onReload: () => void;
     onVisibilityChange: (vis: ColumnVisibility) => void;
@@ -33,6 +36,8 @@
     loading,
     error,
     autoRefresh,
+    autoFitXvm,
+    layout,
     tab,
     visibility,
     columnOrder,
@@ -40,6 +45,7 @@
     fontSize,
     combatPower,
     onAutoRefreshChange,
+    onAutoFitChange,
     onTabChange,
     onReload,
     onVisibilityChange,
@@ -127,7 +133,7 @@
           {/each}
         </div>
         <label class="font-slider">
-          XVM文字サイズ
+          文字サイズ上限
           <input
             type="range"
             min="11"
@@ -138,8 +144,16 @@
           />
           <span class="font-value">{fontSize.toFixed(1)}px</span>
         </label>
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={autoFitXvm}
+            onchange={(event) => onAutoFitChange(event.currentTarget.checked)}
+          />
+          画面幅に合わせて自動調整
+        </label>
         <p class="muted hint">
-          大きくすると表が横に広がります。はみ出す場合は表示項目を減らすか、サイズを下げてください。設定は保存されます。
+          自動調整中は画面幅に応じて文字と余白を縮小します。文字サイズはその上限です。設定は保存されます。
         </p>
       </div>
     {/if}
@@ -183,7 +197,7 @@
           {#if data.meta.date_time}<span class="muted">｜ {data.meta.date_time}</span>{/if}
         </p>
       {/if}
-      <div class="teams">
+      <div class="teams" class:stacked={layout === 'xvm'}>
         <TeamTable
           team="ally"
           rows={data.ally ?? []}
@@ -194,6 +208,7 @@
           {columnOrder}
           {columnGroups}
           {fontSize}
+          autoFit={autoFitXvm}
           {combatPower}
           otherAvgPower={enemyAvgPower}
           {onPlayerClick}
@@ -208,6 +223,7 @@
           {columnOrder}
           {columnGroups}
           {fontSize}
+          autoFit={autoFitXvm}
           {combatPower}
           otherAvgPower={allyAvgPower}
           {onPlayerClick}
@@ -359,6 +375,10 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 18px;
+  }
+
+  .teams.stacked {
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
   }
 

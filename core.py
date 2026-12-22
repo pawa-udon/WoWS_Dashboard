@@ -77,6 +77,7 @@ def _default_config() -> Dict[str, Any]:
         "replays_dir": detect_wgc_replays_path(),
         "wows_toolkit_path": "",
         "auto_save_snapshot_on_fetch": False,
+        "shutdown_server_on_close": False,
         "xvm_height_ratio": 60,
         "xvm_font_size": 13.0,
         "xvm_exclude_unknown": False,

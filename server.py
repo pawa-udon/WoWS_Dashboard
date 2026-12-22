@@ -29,6 +29,7 @@ import socket
 import subprocess
 import threading
 import time
+import webbrowser
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -90,6 +91,8 @@ RESULT_POLL_TIMEOUT_SEC = 900.0
 # tempArenaInfo.json の出現/消失を監視する間隔
 WATCH_INTERVAL_SEC = 5.0
 SHUTDOWN_DELAY_SEC = 1.0
+_dashboard_port = 0
+_tray_icon: Any = None
 
 BASE_LAST_MATCH_MESSAGE = (
     "戦闘終了 — 直前のマッチ結果を保持しています"
@@ -97,13 +100,66 @@ BASE_LAST_MATCH_MESSAGE = (
 )
 
 
+def _open_dashboard_from_tray(_icon: Any, _item: Any) -> None:
+    url = f"http://127.0.0.1:{_dashboard_port}/"
+    if not webbrowser.open(url, new=2, autoraise=True):
+        print(
+            f"ブラウザーを自動で開けませんでした。次のURLを開いてください: {url}",
+            flush=True,
+        )
+
+
+def _exit_from_tray(_icon: Any, _item: Any) -> None:
+    _schedule_shutdown()
+
+
+def _start_system_tray() -> None:
+    global _tray_icon
+    if os.name != "nt" or os.environ.get("WOWS_ENABLE_TRAY") != "1":
+        return
+    if _tray_icon is not None:
+        return
+
+    import pystray
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGBA", (64, 64), (18, 30, 43, 255))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((4, 4, 60, 60), outline=(222, 177, 91, 255), width=5)
+    draw.polygon(
+        ((32, 12), (39, 29), (54, 32), (39, 36), (32, 53), (25, 36), (10, 32), (25, 29)),
+        fill=(85, 180, 210, 255),
+    )
+    menu = pystray.Menu(
+        pystray.MenuItem("ダッシュボードを開く", _open_dashboard_from_tray, default=True),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem("サーバーを終了", _exit_from_tray),
+    )
+    _tray_icon = pystray.Icon(
+        "WoWsDashboardV2",
+        image,
+        "WoWs Dashboard v2 — 動作中",
+        menu,
+    )
+    _tray_icon.run_detached()
+
+
+def _stop_system_tray() -> None:
+    global _tray_icon
+    if _tray_icon is not None:
+        _tray_icon.stop()
+        _tray_icon = None
+
+
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     _start_watcher()
     try:
+        _start_system_tray()
         yield
     finally:
         _watcher_stop.set()
+        _stop_system_tray()
 
 
 app = FastAPI(title="WoWs Dashboard v2", version=VERSION, lifespan=_lifespan)
@@ -211,6 +267,9 @@ def _settings_payload(cfg: Dict[str, Any]) -> Dict[str, Any]:
         "last_nickname": str(cfg.get("last_nickname", "") or ""),
         "auto_save_snapshot_on_fetch": bool(
             cfg.get("auto_save_snapshot_on_fetch", False)
+        ),
+        "shutdown_server_on_close": bool(
+            cfg.get("shutdown_server_on_close", False)
         ),
         "wows_toolkit_path": str(cfg.get("wows_toolkit_path", "") or ""),
         "xvm_exclude_unknown": bool(cfg.get("xvm_exclude_unknown", False)),
@@ -405,7 +464,7 @@ async def put_settings(request: Request) -> Dict[str, Any]:
                 )
             updates[key] = region
         elif key in ("demo_mode", "auto_save_snapshot_on_fetch",
-                     "xvm_exclude_unknown"):
+                     "shutdown_server_on_close", "xvm_exclude_unknown"):
             if not isinstance(value, bool):
                 raise HTTPException(
                     status_code=400, detail=f"{key} は true / false で指定してください。"
@@ -1651,18 +1710,23 @@ def _close_dedicated_window() -> None:
 def _shutdown_everything() -> None:
     print("WoWs Dashboard v2: 終了処理を実行します。", flush=True)
     _watcher_stop.set()
+    _stop_system_tray()
     _auto_save_on_exit()
     _close_dedicated_window()
     os._exit(0)
 
 
-@app.post("/api/shutdown")
-def shutdown() -> Dict[str, Any]:
-    """応答を返してから約1秒後に、専用ウィンドウとサーバーを終了する。"""
+def _schedule_shutdown() -> None:
     global _shutting_down
     if not _shutting_down:
         _shutting_down = True
         threading.Timer(SHUTDOWN_DELAY_SEC, _shutdown_everything).start()
+
+
+@app.post("/api/shutdown")
+def shutdown() -> Dict[str, Any]:
+    """応答を返してから約1秒後に、専用ウィンドウとサーバーを終了する。"""
+    _schedule_shutdown()
     return {
         "ok": True,
         "message": "サーバーを終了します。",
@@ -1759,6 +1823,8 @@ def main() -> None:
     import uvicorn
 
     port = choose_port()
+    global _dashboard_port
+    _dashboard_port = port
     print(f"WoWs Dashboard v2 ({VERSION}): http://127.0.0.1:{port}", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning", access_log=False)
 

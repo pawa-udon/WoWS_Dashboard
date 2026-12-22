@@ -24,6 +24,7 @@ export interface Settings {
   xvm_height_ratio: number;
   last_nickname: string;
   auto_save_snapshot_on_fetch: boolean;
+  shutdown_server_on_close: boolean;
   wows_toolkit_path: string;
   xvm_exclude_unknown: boolean;
   favorite_players: string[];
